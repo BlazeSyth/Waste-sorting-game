@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco Tractor: Center Drop Edition</title>
+    <style>
+        :root {
+            --wet-color: #4CAF50; /* Green */
+            --dry-color: #2196F3; /* Blue */
+            --tractor-color: #ff0000; /* Red */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Comic Sans MS', 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 60%, #90EE90 60%); /* Sky and Grass */
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+            touch-action: none;
+        }
+
+        /* --- UI Elements --- */
+        #ui-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 15px;
+            border: 3px solid #333;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.2);
+        }
+
+        h2 { margin: 0; font-size: 1.5rem; color: #333; }
+        p { margin: 5px 0 0; font-size: 1.2rem; font-weight: bold; }
+
+        /* --- The Tractor Track --- */
+        #tractor-track {
+            position: absolute;
+            top: 40px;
+            width: 100%;
+            height: 150px;
+            pointer-events: none; /* Let clicks pass through */
+        }
+
+        /* --- The Red Tractor (SVG) --- */
+        #tractor {
+            width: 180px; /* Big Tractor */
+            height: 120px;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            transition: transform 0.2s; 
+            z-index: 50;
+            filter: drop-shadow(0px 10px 5px rgba(0,0,0,0.3));
+        }
+
+        /* --- The Bins --- */
+        .bin-container {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 50px; /* Space between bins */
+            align-items: flex-end;
+        }
+
+        .bin {
+            width: 160px;
+            height: 180px;
+            border-radius: 15px 15px 10px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border: 5px solid rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .bin h3 {
+            margin: 0;
+            color: white;
+            text-shadow: 2px 2px 0px black;
+            font-size: 1.5rem;
+            z-index: 2;
+            margin-top: auto;
+            margin-bottom: 10px;
+        }
+
+        /* Bin Logos */
+        .bin-logo {
+            font-size: 80px;
+            opacity: 0.8;
+            margin-bottom: 10px;
+            filter: drop-shadow(2px 2px 0px rgba(0,0,0,0.2));
+        }
+
+        #wet-bin { background-color: var(--wet-color); }
+        #dry-bin { background-color: var(--dry-color); }
+
+        .bin.hovered { transform: scale(1.1); filter: brightness(1.2); }
+
+        /* --- Falling Waste Items --- */
+        .waste {
+            position: absolute;
+            font-size: 60px; /* Bigger items for kids */
+            cursor: grab;
+            z-index: 60;
+            transform: translate(-50%, -50%); 
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.3));
+        }
+
+        .waste:active { cursor: grabbing; transform: translate(-50%, -50%) scale(1.2); }
+
+        /* --- Center Marker (Optional visual aid) --- */
+        #center-marker {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            width: 4px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateX(-50%);
+            z-index: 10;
+            border-radius: 5px;
+            display: none; /* Remove comment to see the drop line */
+        }
+
+        /* --- Screens --- */
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 200;
+        }
+
+        button {
+            padding: 20px 40px;
+            font-size: 2rem;
+            background-color: #FF0000;
+            border: 4px solid white;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #990000;
+            margin-top: 30px;
+            font-family: inherit;
+            font-weight: bold;
+        }
+        button:active { transform: translateY(6px); box-shadow: none; }
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <h2>⭐ Score: <span id="score">0</span></h2>
+        <p>❌ Missed: <span id="missed">0</span>/5</p>
+    </div>
+
+    <div id="tractor-track">
+        <div id="center-marker"></div> 
+
+        <svg id="tractor" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="25" cy="65" r="12" fill="black" stroke="gray" stroke-width="2"/>
+            <circle cx="80" cy="70" r="7" fill="black" stroke="gray" stroke-width="2"/>
+            <path d="M10,45 L45,45 L45,25 L70,25 L85,45 L90,65 L10,65 Z" fill="#ff0000" stroke="darkred" stroke-width="2"/>
+            <rect x="15" y="15" width="25" height="30" fill="#cc0000" stroke="darkred" stroke-width="2"/>
+            <rect x="18" y="20" width="20" height="15" fill="#87CEEB" /> <rect x="75" y="10" width="5" height="20" fill="gray" />
+            <path d="M72,10 L83,10" stroke="black" stroke-width="2"/>
+        </svg>
+    </div>
+
+    <div class="bin-container">
+        <div id="wet-bin" class="bin">
+            <div class="bin-logo">🍃</div> <h3>WET</h3>
+        </div>
+        <div id="dry-bin" class="bin">
+            <div class="bin-logo">♻️</div> <h3>DRY</h3>
+        </div>
+    </div>
+
+    <div id="start-screen">
+        <h1 style="font-size: 3rem; text-shadow: 2px 2px #000;">🚜 Waste Sorter</h1>
+        <p style="font-size: 1.5rem">Wait for the tractor to reach the CENTER.</p>
+        <p>Catch the waste and sort it!</p>
+        <button onclick="startGame()">PLAY</button>
+    </div>
+
+    <div id="game-over-screen" class="hidden">
+        <h1>Game Over!</h1>
+        <h2 id="final-score">Score: 0</h2>
+        <button onclick="startGame()">Try Again</button>
+    </div>
+
+    <script>
+        // --- Game Data ---
+        const wasteTypes = [
+            { emoji: '🍎', type: 'wet' }, { emoji: '🍌', type: 'wet' },
+            { emoji: '🥬', type: 'wet' }, { emoji: '🍗', type: 'wet' }, // Chicken leg
+            { emoji: '🥀', type: 'wet' }, // Dead flower
+            { emoji: '📰', type: 'dry' }, { emoji: '🥤', type: 'dry' },
+            { emoji: '🥛', type: 'dry' }, { emoji: '📦', type: 'dry' },
+            { emoji: '🥫', type: 'dry' }
+        ];
+
+        // --- Variables ---
+        let score = 0;
+        let missed = 0;
+        let gameActive = false;
+        let tractorPos = 0;
+        let tractorDirection = 1; // 1 = right, -1 = left
+        let speed = 3; 
+        let canDrop = true; // Prevents double drops in one pass
+        let gameLoopId;
+
+        const tractorEl = document.getElementById('tractor');
+        
+        // --- Game Logic ---
+
+        function startGame() {
+            score = 0;
+            missed = 0;
+            speed = 4; // Faster tractor
+            gameActive = true;
+            tractorPos = 0;
+            canDrop = true;
+            
+            // Clear existing waste
+            document.querySelectorAll('.waste').forEach(el => el.remove());
+            
+            // Update UI
+            document.getElementById('score').innerText = score;
+            document.getElementById('missed').innerText = missed;
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+
+            cancelAnimationFrame(gameLoopId);
+            gameLoop();
+        }
+
+        function stopGame() {
+            gameActive = false;
+            cancelAnimationFrame(gameLoopId);
+            document.getElementById('final-score').innerText = `Final Score: ${score}`;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+
+            const tractorWidth = 180;
+            const windowWidth = window.innerWidth;
+            const maxPos = windowWidth - tractorWidth;
+            const centerScreen = (windowWidth / 2) - (tractorWidth / 2);
+
+            // Move tractor
+            tractorPos += speed * tractorDirection;
+
+            // Bounce off walls
+            if (tractorPos >= maxPos) {
+                tractorDirection = -1;
+                // Flip SVG to face left
+                tractorEl.style.transform = "scaleX(-1)"; 
+                canDrop = true; // Reset drop ability when turning around
+            } else if (tractorPos <= 0) {
+                tractorDirection = 1;
+                // Face right
+                tractorEl.style.transform = "scaleX(1)"; 
+                canDrop = true; // Reset drop ability when turning around
+            }
+
+            tractorEl.style.left = tractorPos + 'px';
+
+            // --- CHECK FOR CENTER DROP ---
+            // Define a small "zone" in the center (width of speed + buffer)
+            // If tractor is within this zone AND hasn't dropped yet in this pass
+            if (canDrop && Math.abs(tractorPos - centerScreen) < (speed + 5)) {
+                spawnWaste(tractorPos + (tractorWidth / 2));
+                canDrop = false; // Disable dropping until it hits a wall (resets above)
+            }
+
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function spawnWaste(xPos) {
+            // Pick random waste
+            const wasteData = wasteTypes[Math.floor(Math.random() * wasteTypes.length)];
+            
+            const el = document.createElement('div');
+            el.classList.add('waste');
+            el.innerText = wasteData.emoji;
+            el.dataset.type = wasteData.type;
+            
+            // Set position (Center of tractor)
+            el.style.left = xPos + 'px';
+            el.style.top = '100px'; // Just below tractor
+
+            document.body.appendChild(el);
+
+            // Animate Falling
+            let topPos = 100;
+            let fallSpeed = 3; 
+
+            function fall() {
+                if (!gameActive) { el.remove(); return; }
+                if (el.classList.contains('dragging')) return;
+
+                topPos += fallSpeed;
+                el.style.top = topPos + 'px';
+
+                // Missed (hit bottom)
+                if (topPos > window.innerHeight - 50) {
+                    missedItem(el);
+                    return;
+                }
+                requestAnimationFrame(fall);
+            }
+            requestAnimationFrame(fall);
+
+            addDragFunctionality(el);
+        }
+
+        // --- Drag & Drop (Same as before, simplified) ---
+        function addDragFunctionality(el) {
+            let isDragging = false;
+
+            const startDrag = (e) => {
+                if (!gameActive) return;
+                isDragging = true;
+                el.classList.add('dragging');
+            };
+
+            const moveDrag = (e) => {
+                if (!isDragging) return;
+                e.preventDefault(); 
+                let cx = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+                let cy = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+
+                el.style.left = cx + 'px';
+                el.style.top = cy + 'px';
+                
+                // Visual Highlight
+                const wetRect = document.getElementById('wet-bin').getBoundingClientRect();
+                const dryRect = document.getElementById('dry-bin').getBoundingClientRect();
+                
+                document.getElementById('wet-bin').classList.toggle('hovered', isInside(cx, cy, wetRect));
+                document.getElementById('dry-bin').classList.toggle('hovered', isInside(cx, cy, dryRect));
+            };
+
+            const endDrag = (e) => {
+                if (!isDragging) return;
+                isDragging = false;
+                el.classList.remove('dragging');
+                
+                // Clear highlights
+                document.querySelectorAll('.bin').forEach(b => b.classList.remove('hovered'));
+
+                const rect = el.getBoundingClientRect();
+                const x = rect.left + rect.width/2;
+                const y = rect.top + rect.height/2;
+
+                if (isInside(x, y, document.getElementById('wet-bin').getBoundingClientRect())) {
+                    checkSort(el, 'wet');
+                } else if (isInside(x, y, document.getElementById('dry-bin').getBoundingClientRect())) {
+                    checkSort(el, 'dry');
+                }
+            };
+
+            el.addEventListener('mousedown', startDrag);
+            document.addEventListener('mousemove', moveDrag);
+            document.addEventListener('mouseup', endDrag);
+            el.addEventListener('touchstart', startDrag, {passive: false});
+            document.addEventListener('touchmove', moveDrag, {passive: false});
+            document.addEventListener('touchend', endDrag);
+        }
+
+        function isInside(x, y, rect) {
+            return (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+        }
+
+        function checkSort(el, binType) {
+            if (el.dataset.type === binType) {
+                score += 10;
+                document.getElementById('score').innerText = score;
+                el.remove();
+                document.body.style.backgroundColor = "#ccffcc";
+                setTimeout(() => document.body.style.backgroundColor = "", 150);
+            } else {
+                missedItem(el);
+            }
+        }
+
+        function missedItem(el) {
+            el.remove();
+            missed++;
+            document.getElementById('missed').innerText = missed;
+            document.body.style.backgroundColor = "#ffcccc";
+            setTimeout(() => document.body.style.backgroundColor = "", 150);
+            if (missed >= 5) stopGame();
+        }
+    </script>
+</body>
+</html>
